@@ -1,0 +1,442 @@
+{
+  "entities": {
+    "PrivateUserAccount": {
+      "title": "Private User Account",
+      "description": "Authenticated candidate profile, Terms of Service acceptance record, and private contact details strictly accessible only to the account owner and authorized verification reviewers.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Legal or professional full name displayed on verified resumes.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Profile avatar URL.",
+          "maxLength": 500
+        },
+        "authProvider": {
+          "type": "string",
+          "description": "OAuth sign-in provider ID (google.com or github.com).",
+          "maxLength": 40
+        },
+        "termsAccepted": {
+          "type": "boolean",
+          "description": "Mandatory user acknowledgment of CareerPilot X Terms of Service and Zero-Fraud Policy."
+        },
+        "termsVersion": {
+          "type": "string",
+          "description": "Version identifier of the accepted Terms of Service.",
+          "maxLength": 32
+        },
+        "termsAcceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp recording when the user accepted the Terms of Service."
+        },
+        "headline": {
+          "type": "string",
+          "description": "Target career role or engineering specialization.",
+          "maxLength": 160
+        },
+        "location": {
+          "type": "string",
+          "description": "City and region for candidate resume header.",
+          "maxLength": 100
+        },
+        "githubHandle": {
+          "type": "string",
+          "description": "GitHub username used for repository ownership verification.",
+          "maxLength": 64
+        },
+        "linkedinUrl": {
+          "type": "string",
+          "description": "LinkedIn profile URL.",
+          "maxLength": 300
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional contact phone number for resume header.",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when account record was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "email",
+        "displayName",
+        "headline",
+        "termsAccepted",
+        "termsVersion",
+        "termsAcceptedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VerifierAdmin": {
+      "title": "Verification Officer",
+      "description": "Authorized manual credential reviewer authorized to audit evidence and issue verification seals.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the verifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email of the officer.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["verifier", "lead_verifier"],
+          "description": "Verification officer role tier."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when officer privilege was granted."
+        }
+      },
+      "required": ["uid", "email", "role", "grantedAt"]
+    },
+    "CredentialRecord": {
+      "title": "Credential Record",
+      "description": "Candidate-submitted project, internship, certification, experience, or education credential subject to rigorous manual verification before resume inclusion.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the submitting candidate.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Candidate display name at submission.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Candidate verified email at submission.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["project", "internship", "certification", "experience", "education"],
+          "description": "Type of career credential."
+        },
+        "title": {
+          "type": "string",
+          "description": "Project title, internship role, degree, or certification name.",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "organization": {
+          "type": "string",
+          "description": "Company, university, issuing body, or repository scope.",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "roleOrSubtitle": {
+          "type": "string",
+          "description": "Role title, license number, or project subtitle.",
+          "maxLength": 120
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Start month/year (YYYY-MM).",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "endDate": {
+          "type": "string",
+          "description": "End month/year (YYYY-MM or Present).",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "summary": {
+          "type": "string",
+          "description": "Detailed scope and technical context.",
+          "minLength": 10,
+          "maxLength": 1200
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Up to 6 concise impact bullet points for resume rendering."
+        },
+        "techStack": {
+          "type": "array",
+          "description": "Up to 12 technologies or skills exercised."
+        },
+        "evidenceType": {
+          "type": "string",
+          "enum": [
+            "github_repo",
+            "offer_letter",
+            "certificate_id",
+            "deployed_url",
+            "supervisor_attestation",
+            "transcript"
+          ],
+          "description": "Primary verification artifact type."
+        },
+        "evidenceUrl": {
+          "type": "string",
+          "description": "HTTPS verification URL (GitHub repo, credential verify link, deployment).",
+          "maxLength": 500
+        },
+        "verifierContactName": {
+          "type": "string",
+          "description": "Supervisor, mentor, or issuer contact name for manual confirmation.",
+          "maxLength": 120
+        },
+        "verifierContactEmail": {
+          "type": "string",
+          "description": "Official institutional or work email of the reference contact.",
+          "maxLength": 160
+        },
+        "documentName": {
+          "type": "string",
+          "description": "Uploaded supporting document filename (offer letter, completion certificate, transcript).",
+          "maxLength": 180
+        },
+        "documentSha256": {
+          "type": "string",
+          "description": "Client-computed SHA-256 digest of the supporting evidence file for tamper detection.",
+          "maxLength": 64
+        },
+        "documentSizeBytes": {
+          "type": "number",
+          "description": "Byte size of the hashed evidence file."
+        },
+        "githubCheckSummary": {
+          "type": "string",
+          "description": "Factual GitHub REST API inspection snapshot attached by candidate or verifier.",
+          "maxLength": 320
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "pending_review",
+            "under_review",
+            "verified",
+            "changes_requested",
+            "rejected"
+          ],
+          "description": "Strict manual verification lifecycle state. Only verified items appear on the resume."
+        },
+        "checklist": {
+          "type": "object",
+          "description": "4-point manual verifier checklist map."
+        },
+        "reviewerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the manual reviewer.",
+          "maxLength": 128
+        },
+        "reviewerEmail": {
+          "type": "string",
+          "description": "Verified email of the manual reviewer.",
+          "maxLength": 160
+        },
+        "reviewerNotes": {
+          "type": "string",
+          "description": "Manual reviewer audit notes or change requests.",
+          "maxLength": 1000
+        },
+        "verificationSeal": {
+          "type": "string",
+          "description": "Immutable verification seal ID issued only upon manual approval.",
+          "maxLength": 80
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when submitted for manual review."
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when manually approved or rejected."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "ownerEmail",
+        "category",
+        "title",
+        "organization",
+        "startDate",
+        "endDate",
+        "summary",
+        "highlights",
+        "techStack",
+        "evidenceType",
+        "verificationStatus",
+        "checklist",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VerificationAuditLog": {
+      "title": "Verification Audit Log",
+      "description": "Immutable append-only log of every submission and manual verification decision.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Audit entry identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "credentialId": {
+          "type": "string",
+          "description": "Parent credential ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "credentialOwnerId": {
+          "type": "string",
+          "description": "Owner UID of the parent credential for cost-safe list queries.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorId": {
+          "type": "string",
+          "description": "UID of the candidate or verifier performing the action.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorEmail": {
+          "type": "string",
+          "description": "Email of the actor.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["candidate", "verifier"],
+          "description": "Role of the actor during this event."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "created",
+            "updated_draft",
+            "submitted",
+            "claimed_review",
+            "verified",
+            "changes_requested",
+            "rejected"
+          ],
+          "description": "Audit action verb."
+        },
+        "fromStatus": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "toStatus": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the audit event."
+        }
+      },
+      "required": [
+        "id",
+        "credentialId",
+        "credentialOwnerId",
+        "actorId",
+        "actorEmail",
+        "actorRole",
+        "action",
+        "fromStatus",
+        "toStatus",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateUserAccount" },
+      "description": "Private candidate account, Terms acceptance, and resume contact details."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/VerifierAdmin" },
+      "description": "Authorized manual verification reviewers."
+    },
+    "/credentials/{credentialId}": {
+      "schema": { "$ref": "#/entities/CredentialRecord" },
+      "description": "Submitted projects, internships, certifications, experience, and education credentials."
+    },
+    "/credentials/{credentialId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/VerificationAuditLog" },
+      "description": "Immutable verification audit log subcollection under each credential."
+    }
+  }
+}

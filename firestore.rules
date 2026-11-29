@@ -1,0 +1,366 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHttpsOrEmpty(url, maxLen) {
+      return url is string && url.size() <= maxLen && (url == '' || url.matches('^https://.*'));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        request.auth.token.email == 'arnavdafre08@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPrivateUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'email', 'displayName', 'headline',
+          'termsAccepted', 'termsVersion', 'termsAcceptedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'email', 'displayName', 'photoUrl', 'authProvider',
+          'termsAccepted', 'termsVersion', 'termsAcceptedAt', 'headline',
+          'location', 'githubHandle', 'linkedinUrl', 'phone', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.headline is string && data.headline.size() <= 160 &&
+        data.termsAccepted is bool && data.termsAccepted == true &&
+        data.termsVersion is string && data.termsVersion.size() >= 1 && data.termsVersion.size() <= 32 &&
+        data.termsAcceptedAt is timestamp &&
+        (!('authProvider' in data) || (data.authProvider is string && data.authProvider.size() <= 40)) &&
+        (!('photoUrl' in data) || isValidHttpsOrEmpty(data.photoUrl, 500)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 100)) &&
+        (!('githubHandle' in data) || (data.githubHandle is string && data.githubHandle.size() <= 64)) &&
+        (!('linkedinUrl' in data) || isValidHttpsOrEmpty(data.linkedinUrl, 300)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 32)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVerifierAdmin(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'grantedAt']) &&
+        data.uid is string && data.uid == adminId && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.role in ['verifier', 'lead_verifier'] &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidChecklist(checklist) {
+      return checklist is map &&
+        checklist.keys().hasAll(['identityMatched', 'artifactConfirmed', 'timelineConsistent', 'originalityChecked']) &&
+        checklist.keys().hasOnly(['identityMatched', 'artifactConfirmed', 'timelineConsistent', 'originalityChecked']) &&
+        checklist.identityMatched is bool &&
+        checklist.artifactConfirmed is bool &&
+        checklist.timelineConsistent is bool &&
+        checklist.originalityChecked is bool;
+    }
+
+    function isCleanInitialChecklist(checklist) {
+      return isValidChecklist(checklist) &&
+        checklist.identityMatched == false &&
+        checklist.artifactConfirmed == false &&
+        checklist.timelineConsistent == false &&
+        checklist.originalityChecked == false;
+    }
+
+    function isCompleteVerifiedChecklist(checklist) {
+      return isValidChecklist(checklist) &&
+        checklist.identityMatched == true &&
+        checklist.artifactConfirmed == true &&
+        checklist.timelineConsistent == true &&
+        checklist.originalityChecked == true;
+    }
+
+    function isValidCredential(data, credentialId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'ownerName', 'ownerEmail', 'category', 'title',
+          'organization', 'startDate', 'endDate', 'summary', 'highlights',
+          'techStack', 'evidenceType', 'verificationStatus', 'checklist',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'ownerName', 'ownerEmail', 'category', 'title',
+          'organization', 'roleOrSubtitle', 'startDate', 'endDate', 'summary',
+          'highlights', 'techStack', 'evidenceType', 'evidenceUrl',
+          'verifierContactName', 'verifierContactEmail', 'documentName',
+          'documentSha256', 'documentSizeBytes', 'githubCheckSummary',
+          'verificationStatus', 'checklist', 'reviewerId', 'reviewerEmail',
+          'reviewerNotes', 'verificationSeal', 'submittedAt', 'reviewedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == credentialId && isValidId(data.id) &&
+        data.ownerId is string && isValidId(data.ownerId) &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120 &&
+        data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 160 &&
+        data.category in ['project', 'internship', 'certification', 'experience', 'education'] &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.organization is string && data.organization.size() >= 2 && data.organization.size() <= 140 &&
+        (!('roleOrSubtitle' in data) || (data.roleOrSubtitle is string && data.roleOrSubtitle.size() <= 120)) &&
+        data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 20 &&
+        data.endDate is string && data.endDate.size() >= 4 && data.endDate.size() <= 20 &&
+        data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 1200 &&
+        data.highlights is list && data.highlights.size() <= 6 &&
+        (data.highlights.size() == 0 || (data.highlights[0] is string && data.highlights[0].size() <= 260)) &&
+        data.techStack is list && data.techStack.size() <= 12 &&
+        (data.techStack.size() == 0 || (data.techStack[0] is string && data.techStack[0].size() <= 50)) &&
+        data.evidenceType in [
+          'github_repo', 'offer_letter', 'certificate_id',
+          'deployed_url', 'supervisor_attestation', 'transcript'
+        ] &&
+        (!('evidenceUrl' in data) || isValidHttpsOrEmpty(data.evidenceUrl, 500)) &&
+        (!('verifierContactName' in data) || (data.verifierContactName is string && data.verifierContactName.size() <= 120)) &&
+        (!('verifierContactEmail' in data) || (data.verifierContactEmail is string && data.verifierContactEmail.size() <= 160)) &&
+        (!('documentName' in data) || (data.documentName is string && data.documentName.size() <= 180)) &&
+        (!('documentSha256' in data) || (data.documentSha256 is string && data.documentSha256.size() <= 64 && (data.documentSha256 == '' || data.documentSha256.matches('^[a-f0-9]{64}$')))) &&
+        (!('documentSizeBytes' in data) || (data.documentSizeBytes is number && data.documentSizeBytes >= 0 && data.documentSizeBytes <= 52428800)) &&
+        (!('githubCheckSummary' in data) || (data.githubCheckSummary is string && data.githubCheckSummary.size() <= 320)) &&
+        data.verificationStatus in [
+          'draft', 'pending_review', 'under_review',
+          'verified', 'changes_requested', 'rejected'
+        ] &&
+        isValidChecklist(data.checklist) &&
+        (!('reviewerId' in data) || (data.reviewerId is string && data.reviewerId.size() <= 128)) &&
+        (!('reviewerEmail' in data) || (data.reviewerEmail is string && data.reviewerEmail.size() <= 160)) &&
+        (!('reviewerNotes' in data) || (data.reviewerNotes is string && data.reviewerNotes.size() <= 1000)) &&
+        (!('verificationSeal' in data) || (data.verificationSeal is string && data.verificationSeal.size() <= 80)) &&
+        (!('submittedAt' in data) || data.submittedAt is timestamp || data.submittedAt == null) &&
+        (!('reviewedAt' in data) || data.reviewedAt is timestamp || data.reviewedAt == null) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, credentialId, logId) {
+      return data.keys().hasAll([
+          'id', 'credentialId', 'credentialOwnerId', 'actorId', 'actorEmail',
+          'actorRole', 'action', 'fromStatus', 'toStatus', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'credentialId', 'credentialOwnerId', 'actorId', 'actorEmail',
+          'actorRole', 'action', 'fromStatus', 'toStatus', 'notes', 'createdAt'
+        ]) &&
+        data.id is string && data.id == logId && isValidId(data.id) &&
+        data.credentialId is string && data.credentialId == credentialId && isValidId(data.credentialId) &&
+        data.credentialOwnerId is string && isValidId(data.credentialOwnerId) &&
+        data.actorId is string && data.actorId == request.auth.uid && isValidId(data.actorId) &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160 &&
+        data.actorRole in ['candidate', 'verifier'] &&
+        data.action in [
+          'created', 'updated_draft', 'submitted',
+          'claimed_review', 'verified', 'changes_requested', 'rejected'
+        ] &&
+        data.fromStatus is string && data.fromStatus.size() <= 32 &&
+        data.toStatus is string && data.toStatus.size() <= 32 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Private User Profile (PII Isolated + Mandatory Terms of Service Gate)
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isEmailVerified() &&
+        isValidId(userId) && isValidId(docId) &&
+        docId == 'account' &&
+        isOwner(userId) &&
+        isValidPrivateUserAccount(incoming(), userId) &&
+        incoming().termsAcceptedAt == request.time &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isEmailVerified() &&
+        isValidId(userId) && isValidId(docId) &&
+        docId == 'account' &&
+        isOwner(userId) &&
+        isValidPrivateUserAccount(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Standard profile update (Terms already accepted & immutable)
+          (
+            'termsAccepted' in existing() &&
+            incoming().termsAccepted == existing().termsAccepted &&
+            incoming().termsVersion == existing().termsVersion &&
+            incoming().termsAcceptedAt == existing().termsAcceptedAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoUrl', 'headline', 'location',
+              'githubHandle', 'linkedinUrl', 'phone', 'updatedAt'
+            ])
+          ) ||
+          // One-time Terms of Service backfill for pre-existing accounts
+          (
+            !('termsAccepted' in existing()) &&
+            incoming().termsAcceptedAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'termsAccepted', 'termsVersion', 'termsAcceptedAt', 'authProvider', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Authorized Verification Officers
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() &&
+        isValidId(adminId) &&
+        isValidVerifierAdmin(incoming(), adminId) &&
+        incoming().grantedAt == request.time;
+      allow delete: if isAdmin() && isValidId(adminId) && adminId != request.auth.uid;
+    }
+
+    // Credentials (Projects, Internships, Certifications, Experience, Education)
+    match /credentials/{credentialId} {
+      allow get: if isValidId(credentialId) && isSignedIn() && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+
+      // Candidate Create: strictly draft or pending_review; requires Terms accepted on account
+      allow create: if isEmailVerified() &&
+        isValidId(credentialId) &&
+        isValidCredential(incoming(), credentialId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().verificationStatus in ['draft', 'pending_review'] &&
+        isCleanInitialChecklist(incoming().checklist) &&
+        (!('reviewerId' in incoming()) || incoming().reviewerId == '') &&
+        (!('reviewerEmail' in incoming()) || incoming().reviewerEmail == '') &&
+        (!('verificationSeal' in incoming()) || incoming().verificationSeal == '') &&
+        (!('reviewedAt' in incoming()) || incoming().reviewedAt == null) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)/private/account).data.termsAccepted == true;
+
+      // Action-Based Update: Candidate vs Verifier with Terminal State Locking
+      allow update: if isEmailVerified() &&
+        isValidId(credentialId) &&
+        isValidCredential(incoming(), credentialId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Verifier / Admin Manual Audit Actions
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'verificationStatus', 'checklist', 'reviewerId', 'reviewerEmail',
+              'reviewerNotes', 'verificationSeal', 'reviewedAt', 'githubCheckSummary', 'updatedAt'
+            ]) && (
+              // Action: Claim for Review
+              (
+                existing().verificationStatus in ['pending_review', 'under_review'] &&
+                incoming().verificationStatus == 'under_review' &&
+                incoming().reviewerId == request.auth.uid
+              ) ||
+              // Action: Approve & Issue Verification Seal (requires all 4 checklist items checked)
+              (
+                existing().verificationStatus in ['pending_review', 'under_review'] &&
+                incoming().verificationStatus == 'verified' &&
+                isCompleteVerifiedChecklist(incoming().checklist) &&
+                incoming().reviewerId == request.auth.uid &&
+                'verificationSeal' in incoming() && incoming().verificationSeal.size() >= 8 &&
+                incoming().reviewedAt == request.time
+              ) ||
+              // Action: Request Changes or Reject (requires audit notes)
+              (
+                existing().verificationStatus in ['pending_review', 'under_review', 'verified'] &&
+                incoming().verificationStatus in ['changes_requested', 'rejected'] &&
+                incoming().reviewerId == request.auth.uid &&
+                'reviewerNotes' in incoming() && incoming().reviewerNotes.size() >= 10 &&
+                incoming().reviewedAt == request.time &&
+                (!('verificationSeal' in incoming()) || incoming().verificationSeal == '')
+              )
+            )
+          ) ||
+          // Tier 2: Candidate Editing & Submitting Own Unverified Credential
+          // Strictly blocked if existing status is verified, under_review, or rejected!
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().verificationStatus in ['draft', 'changes_requested'] &&
+            incoming().verificationStatus in ['draft', 'pending_review'] &&
+            isCleanInitialChecklist(incoming().checklist) &&
+            (!('verificationSeal' in incoming()) || incoming().verificationSeal == '') &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'title', 'organization', 'roleOrSubtitle', 'startDate',
+              'endDate', 'summary', 'highlights', 'techStack', 'evidenceType',
+              'evidenceUrl', 'verifierContactName', 'verifierContactEmail',
+              'documentName', 'documentSha256', 'documentSizeBytes',
+              'githubCheckSummary', 'verificationStatus', 'checklist', 'submittedAt', 'updatedAt'
+            ])
+          )
+        );
+
+      // Candidates can delete only their own draft or changes_requested items (verified records remain locked)
+      allow delete: if isEmailVerified() && isValidId(credentialId) && (
+        (existing().ownerId == request.auth.uid && existing().verificationStatus in ['draft', 'changes_requested']) ||
+        isAdmin()
+      );
+
+      // Master Gate Subcollection: Immutable Audit Logs (No get() in allow list)
+      match /auditLogs/{logId} {
+        allow get: if isValidId(credentialId) && isValidId(logId) && isSignedIn() && (
+          existing().credentialOwnerId == request.auth.uid || isAdmin()
+        );
+        allow list: if isValidId(credentialId) && isSignedIn() && (
+          resource.data.credentialOwnerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isEmailVerified() &&
+          isValidId(credentialId) && isValidId(logId) &&
+          exists(/databases/$(database)/documents/credentials/$(credentialId)) &&
+          isValidAuditLog(incoming(), credentialId, logId) &&
+          incoming().credentialOwnerId == get(/databases/$(database)/documents/credentials/$(credentialId)).data.ownerId &&
+          incoming().createdAt == request.time && (
+            (
+              get(/databases/$(database)/documents/credentials/$(credentialId)).data.ownerId == request.auth.uid &&
+              incoming().actorRole == 'candidate' &&
+              incoming().action in ['created', 'updated_draft', 'submitted'] &&
+              incoming().toStatus in ['draft', 'pending_review']
+            ) ||
+            (
+              isAdmin() &&
+              incoming().actorRole == 'verifier' &&
+              incoming().action in ['claimed_review', 'verified', 'changes_requested', 'rejected']
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

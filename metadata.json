@@ -1,0 +1,6 @@
+{
+  "name": "CareerPilot X",
+  "description": "Autonomous AI Career Operating System with rigorous manual credential verification and verified-only resume publishing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
